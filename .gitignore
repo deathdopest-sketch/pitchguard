@@ -1,0 +1,21 @@
+# PitchGuard .gitignore
+# Real sent log and batch contain real business names -- use .demo versions
+data/sent_log.jsonl
+data/batch.json
+# Config contains API key -- use config.example.json
+config.json
+# Drafts contain approved pitch text
+drafts/
+!drafts/.gitkeep
+# Logs contain run data with business names
+logs/
+!logs/.gitkeep
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+# OS
+.DS_Store
+Thumbs.db

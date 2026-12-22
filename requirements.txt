@@ -1,0 +1,8 @@
+# PitchGuard dependencies
+# OpenClaw and OpenShell are installed separately — not via pip
+# Install with: pip install -r requirements.txt
+
+mcp>=1.0.0
+requests>=2.31.0
+portalocker>=2.8.2
+python-dateutil>=2.8.2

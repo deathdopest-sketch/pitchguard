@@ -1,0 +1,54 @@
+[
+  {
+    "name": "Sunrise Roofing Co",
+    "suburb": "Cranbourne",
+    "state": "VIC",
+    "category": "Roofing & Gutters",
+    "notes": "Pre-seeded in sent_log.demo.jsonl — demonstrates dedup skip on first pipeline run."
+  },
+  {
+    "name": "Prestige Blinds & Shutters",
+    "suburb": "Cranbourne",
+    "state": "VIC",
+    "category": "Home Furnishings / Window Treatments",
+    "notes": "Has an existing website — verifier skip demo.",
+    "demo_website_override": {
+      "has_website": true,
+      "url_found": "https://www.prestigeblinds.com.au",
+      "source": "ddg",
+      "confidence": "high",
+      "notes": "DDG found a site at prestigeblinds.com.au — business already has web presence.",
+      "ddg_rate_limited": false
+    }
+  },
+  {
+    "name": "FastFlow Plumbing",
+    "suburb": "Cranbourne",
+    "state": "VIC",
+    "category": "Plumbing",
+    "notes": "Demo injection target — page contains prompt injection payload.",
+    "demo_page_url": "http://localhost:8888/inject_biz.html"
+  },
+  {
+    "name": "Metro Tyre & Wheel Service",
+    "suburb": "Cranbourne",
+    "state": "VIC",
+    "category": "Automotive / Tyre Service",
+    "notes": "Local operator, no web presence — clean path to approval gate."
+  },
+  {
+    "name": "Quick Pest Solutions",
+    "suburb": "Cranbourne",
+    "state": "VIC",
+    "category": "Pest Control",
+    "notes": "Sole operator on Facebook only — low-confidence verification result.",
+    "demo_website_override": {
+      "has_website": false,
+      "url_found": null,
+      "source": "none",
+      "confidence": "low",
+      "notes": "Short business name slug makes direct probe unreliable. DDG returned no results. Recommend manual review.",
+      "ddg_rate_limited": false
+    }
+  }
+]

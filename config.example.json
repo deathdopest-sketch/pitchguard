@@ -1,0 +1,15 @@
+{
+  "requesty_api_key": "FILL_IN",
+  "requesty_model": "claude-sonnet-4-6",
+  "requesty_base_url": "https://router.requesty.ai/v1",
+  "batch_file": "data/batch.json",
+  "sent_log_file": "data/sent_log.jsonl",
+  "patterns_file": "data/patterns.json",
+  "drafts_dir": "drafts",
+  "logs_dir": "logs",
+  "injection_log_file": "logs/injection_log.jsonl",
+  "pitch_template": "Hi [NAME], I'm Daniel from Cranbourne. I build websites for local businesses — $400, demo-first (you see it live before you pay the second half). Interested?",
+  "website_check_timeout_seconds": 2,
+  "ddg_search_pause_seconds": 1.5,
+  "demo_injection_server_port": 8888
+}

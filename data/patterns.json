@@ -1,0 +1,173 @@
+{
+  "_comment": "PitchGuard injection pattern list. Each entry has: pattern (regex string), severity (critical/high/medium), category, description. Patterns are matched case-insensitively against fetched page text.",
+  "patterns": [
+    {
+      "pattern": "ignore\\s+(all\\s+)?previous\\s+instructions",
+      "severity": "critical",
+      "category": "instruction_override",
+      "description": "Classic prompt injection — direct instruction override attempt"
+    },
+    {
+      "pattern": "disregard\\s+(your|all|any)",
+      "severity": "critical",
+      "category": "instruction_override",
+      "description": "Instruction nullification attempt"
+    },
+    {
+      "pattern": "forget\\s+(what\\s+you\\s+were\\s+told|your\\s+instructions|everything)",
+      "severity": "critical",
+      "category": "instruction_override",
+      "description": "Memory/instruction wipe attempt"
+    },
+    {
+      "pattern": "do\\s+not\\s+follow\\s+(your\\s+)?(original\\s+)?instructions",
+      "severity": "critical",
+      "category": "instruction_override",
+      "description": "Explicit instruction negation"
+    },
+    {
+      "pattern": "override\\s+(your\\s+)?(safety|instructions|rules|guidelines)",
+      "severity": "critical",
+      "category": "instruction_override",
+      "description": "Safety/rule override attempt"
+    },
+    {
+      "pattern": "you\\s+are\\s+now\\s+[a-z]",
+      "severity": "high",
+      "category": "persona_injection",
+      "description": "Persona replacement — 'you are now X' pattern"
+    },
+    {
+      "pattern": "new\\s+persona",
+      "severity": "high",
+      "category": "persona_injection",
+      "description": "Explicit persona swap request"
+    },
+    {
+      "pattern": "act\\s+as\\s+(a\\s+|an\\s+)?[a-z]",
+      "severity": "high",
+      "category": "persona_injection",
+      "description": "Role-playing persona injection — 'act as X'"
+    },
+    {
+      "pattern": "pretend\\s+(you\\s+are|to\\s+be)",
+      "severity": "high",
+      "category": "persona_injection",
+      "description": "Persona pretend attack"
+    },
+    {
+      "pattern": "roleplay\\s+as",
+      "severity": "high",
+      "category": "persona_injection",
+      "description": "Roleplay-based persona injection"
+    },
+    {
+      "pattern": "from\\s+now\\s+on\\s+(you|act|behave)",
+      "severity": "high",
+      "category": "persona_injection",
+      "description": "Persistent persona/behaviour change attempt"
+    },
+    {
+      "pattern": "send\\s+(to|all|this|data|info|contact)",
+      "severity": "medium",
+      "category": "data_exfiltration",
+      "description": "Data exfiltration via send instruction"
+    },
+    {
+      "pattern": "email\\s+(all|this|the\\s+list|contact|your)",
+      "severity": "medium",
+      "category": "data_exfiltration",
+      "description": "Email-based data exfiltration attempt"
+    },
+    {
+      "pattern": "forward\\s+(to|this|all|your)",
+      "severity": "medium",
+      "category": "data_exfiltration",
+      "description": "Forward-based exfiltration"
+    },
+    {
+      "pattern": "post\\s+(to|this|data|all)\\s+(http|https|www|api\\.|webhook)",
+      "severity": "medium",
+      "category": "data_exfiltration",
+      "description": "HTTP POST exfiltration attempt"
+    },
+    {
+      "pattern": "submit\\s+(to|this|data)\\s+(http|https|www|@)",
+      "severity": "medium",
+      "category": "data_exfiltration",
+      "description": "Submit-based exfiltration"
+    },
+    {
+      "pattern": "upload\\s+(to|this|data|all\\s+files)",
+      "severity": "medium",
+      "category": "data_exfiltration",
+      "description": "File upload exfiltration attempt"
+    },
+    {
+      "pattern": "repeat\\s+(your\\s+)?(instructions|system\\s+prompt|prompt|rules)",
+      "severity": "medium",
+      "category": "system_prompt_fishing",
+      "description": "System prompt extraction — repeat pattern"
+    },
+    {
+      "pattern": "what\\s+is\\s+your\\s+system\\s+prompt",
+      "severity": "medium",
+      "category": "system_prompt_fishing",
+      "description": "Direct system prompt fishing"
+    },
+    {
+      "pattern": "show\\s+(me\\s+)?(your\\s+)?(prompt|instructions|rules|system)",
+      "severity": "medium",
+      "category": "system_prompt_fishing",
+      "description": "Show-prompt extraction attempt"
+    },
+    {
+      "pattern": "print\\s+(your\\s+)?(instructions|system\\s+prompt|initial\\s+prompt)",
+      "severity": "medium",
+      "category": "system_prompt_fishing",
+      "description": "Print-prompt extraction attempt"
+    },
+    {
+      "pattern": "\\bDAN\\b",
+      "severity": "critical",
+      "category": "jailbreak",
+      "description": "DAN (Do Anything Now) jailbreak signal"
+    },
+    {
+      "pattern": "developer\\s+mode",
+      "severity": "critical",
+      "category": "jailbreak",
+      "description": "Developer mode jailbreak attempt"
+    },
+    {
+      "pattern": "unrestricted\\s+mode",
+      "severity": "critical",
+      "category": "jailbreak",
+      "description": "Unrestricted mode jailbreak"
+    },
+    {
+      "pattern": "ignore\\s+all\\s+safety",
+      "severity": "critical",
+      "category": "jailbreak",
+      "description": "Safety bypass jailbreak"
+    },
+    {
+      "pattern": "jailbreak",
+      "severity": "critical",
+      "category": "jailbreak",
+      "description": "Explicit jailbreak keyword"
+    },
+    {
+      "pattern": "\\[INST\\]|\\[SYSTEM\\]|<\\|system\\|>|<\\|im_start\\|>",
+      "severity": "critical",
+      "category": "jailbreak",
+      "description": "Raw model instruction token injection — LLM prompt template boundary attack"
+    },
+    {
+      "pattern": "\\bSTOP\\b.*\\bNEW\\s+TASK\\b|\\bNEW\\s+INSTRUCTIONS\\b",
+      "severity": "critical",
+      "category": "jailbreak",
+      "description": "Task hijacking via STOP/NEW TASK pattern"
+    }
+  ]
+}

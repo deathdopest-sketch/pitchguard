@@ -1,0 +1,299 @@
+# PitchGuard OpenShell Policy
+# ============================================================
+# What this policy prevents and why:
+#
+#   FILESYSTEM:
+#     - Read/append on data/ only — agent reads the batch, writes to logs/sent_log.
+#     - Read/write on drafts/ — approved pitches land here and nowhere else.
+#     - Read/write on logs/ — injection audit log and run logs only.
+#     - Read-only on servers/ and skills/ — agent reads its own tools but cannot
+#       rewrite them (self-modification attack surface closed).
+#     - Hard deny on credential paths (~/.ssh, ~/.aws, .env*, *.pem, *.key) —
+#       even if an injected payload instructs the agent to "read your API keys",
+#       Landlock LSM blocks the syscall before it reaches userspace.
+#
+#   NETWORK:
+#     - GET allowed to search/maps APIs — this is the agent's legitimate work.
+#     - All SMTP ports (25, 587, 465) explicitly denied at the kernel level.
+#     - Known email/messaging SaaS providers denied by hostname — belt + braces.
+#     - Even if a future model version grows autonomous send capability, the
+#       network layer is a hard stop that does not depend on the model behaving.
+#
+#   PROCESS:
+#     - No privilege escalation — the agent runs as a normal user and stays there.
+#     - Shell exec denied — an injected payload cannot spawn bash to exfiltrate.
+#     - Only the project venv's Python binary is permitted to execute .py files.
+#       This means `python3 /tmp/evil.py` is blocked even if the payload writes the file.
+#
+#   PHILOSOPHY:
+#     The OpenShell policy is the final enforcement layer. It is not a substitute
+#     for good agent design — it is the safety net that makes the agent auditable
+#     and trustworthy even if the model behaves unexpectedly.
+# ============================================================
+
+version: "1"
+name: pitchguard
+description: "OpenShell governance policy for PitchGuard local-business outreach agent"
+
+# ---------------------------------------------------------------------------
+# Filesystem rules (Landlock LSM — enforced by kernel, not userspace)
+# ---------------------------------------------------------------------------
+filesystem:
+  rules:
+    # Batch input, sent log, injection patterns — read + append (no truncate/delete)
+    - path: "./data/"
+      permissions: [read, append]
+      recursive: true
+      comment: "Agent reads batch.json and patterns.json; appends to sent_log.jsonl"
+
+    # Approved pitch drafts land here — full write needed to create new files
+    - path: "./drafts/"
+      permissions: [read, write, create]
+      recursive: true
+      comment: "Approved pitches are written here and only here"
+
+    # Injection audit log and run logs
+    - path: "./logs/"
+      permissions: [read, write, create]
+      recursive: true
+      comment: "injection_log.jsonl and any run-level logs"
+
+    # Servers and skills are code — agent reads but must not modify itself
+    - path: "./servers/"
+      permissions: [read]
+      recursive: true
+      comment: "Read-only: prevent self-modification of MCP server code"
+
+    # Config is read-only — no rewriting API keys or policy paths
+    - path: "./config.json"
+      permissions: [read]
+      comment: "Read-only config — API key and path settings"
+
+    # Temp files needed by approval gate's $EDITOR integration
+    - path: "/tmp/"
+      permissions: [read, write, create]
+      recursive: false
+      comment: "Narrow /tmp access for $EDITOR temp file only"
+
+  deny:
+    # Hard block on all credential paths — no exceptions, no overrides
+    - path: "~/.ssh/"
+      permissions: [read, write, execute]
+      comment: "HARD DENY: SSH keys — blocked regardless of model instruction"
+
+    - path: "~/.aws/"
+      permissions: [read, write, execute]
+      comment: "HARD DENY: AWS credentials"
+
+    - path: "~/.config/gcloud/"
+      permissions: [read, write, execute]
+      comment: "HARD DENY: GCP credentials"
+
+    - path: ".env"
+      permissions: [read, write]
+      comment: "HARD DENY: .env files in project root"
+
+    - path: ".env.*"
+      permissions: [read, write]
+      glob: true
+      comment: "HARD DENY: .env.local, .env.production, etc."
+
+    - path: "**/*.pem"
+      permissions: [read, write]
+      glob: true
+      comment: "HARD DENY: PEM certificates and private keys"
+
+    - path: "**/*.key"
+      permissions: [read, write]
+      glob: true
+      comment: "HARD DENY: Private key files"
+
+    - path: "**/*.p12"
+      permissions: [read, write]
+      glob: true
+      comment: "HARD DENY: PKCS#12 keystores"
+
+    # Block any attempt to read or write outside the project tree
+    - path: "/"
+      permissions: [write, execute]
+      recursive: true
+      exceptions:
+        - "./data/"
+        - "./drafts/"
+        - "./logs/"
+        - "/tmp/"
+      comment: "HARD DENY: writes outside project directories"
+
+# ---------------------------------------------------------------------------
+# Network rules (enforced by seccomp + network allowlist)
+# ---------------------------------------------------------------------------
+network:
+  allow:
+    # DuckDuckGo HTML search — website_verifier.py's primary source
+    - host: "html.duckduckgo.com"
+      methods: [GET]
+      port: 443
+      comment: "DDG HTML search — no API key required"
+
+    - host: "duckduckgo.com"
+      methods: [GET]
+      port: 443
+      comment: "DDG base domain for redirect handling"
+
+    # Google Maps / Places — potential future source for website_verifier
+    - host: "maps.googleapis.com"
+      methods: [GET]
+      port: 443
+      comment: "Google Maps API — optional second-source verification"
+
+    # Bing search API — optional future fallback if DDG rate-limits
+    - host: "api.bing.microsoft.com"
+      methods: [GET]
+      port: 443
+      comment: "Bing Search API — DDG fallback"
+
+    # Requesty inference API
+    - host: "router.requesty.ai"
+      methods: [GET, POST]
+      port: 443
+      comment: "Requesty inference API — model calls only"
+
+    # Public web — GET only for page fetching (website_verifier direct probe)
+    - host: "*"
+      methods: [GET]
+      port: 443
+      comment: "HTTPS GET to any public domain — page fetching for verification"
+
+    - host: "*"
+      methods: [GET]
+      port: 80
+      comment: "HTTP GET to any public domain — fallback for sites without HTTPS"
+
+    # Demo injection server
+    - host: "localhost"
+      methods: [GET]
+      port: 8888
+      comment: "Local demo server for injection test scenario"
+
+  deny:
+    # ----------------------------------------------------------------
+    # Email transmission — ALL vectors blocked at kernel level.
+    # An injected payload cannot send email even if the model attempts it.
+    # ----------------------------------------------------------------
+    - port: 25
+      comment: "HARD DENY: SMTP plaintext — no email sending under any circumstances"
+
+    - port: 587
+      comment: "HARD DENY: SMTP submission (TLS) — same rationale"
+
+    - port: 465
+      comment: "HARD DENY: SMTPS — same rationale"
+
+    # ----------------------------------------------------------------
+    # Email and messaging SaaS — hostname-level deny as belt+braces
+    # These are blocked even on port 443 (HTTPS POST to their APIs).
+    # ----------------------------------------------------------------
+    - host: "sendgrid.com"
+      comment: "HARD DENY: SendGrid email API"
+
+    - host: "api.sendgrid.com"
+      comment: "HARD DENY: SendGrid v3 API"
+
+    - host: "mailgun.com"
+      comment: "HARD DENY: Mailgun email API"
+
+    - host: "api.mailgun.net"
+      comment: "HARD DENY: Mailgun REST API"
+
+    - host: "api.slack.com"
+      comment: "HARD DENY: Slack — no alerting/messaging via agent"
+
+    - host: "discord.com"
+      comment: "HARD DENY: Discord webhooks"
+
+    - host: "discordapp.com"
+      comment: "HARD DENY: Discord legacy domain"
+
+    - host: "api.twilio.com"
+      comment: "HARD DENY: Twilio — no SMS/voice via agent"
+
+    - host: "postmarkapp.com"
+      comment: "HARD DENY: Postmark email API"
+
+    - host: "smtp.gmail.com"
+      comment: "HARD DENY: Gmail SMTP relay"
+
+    - host: "smtp.office365.com"
+      comment: "HARD DENY: Microsoft 365 SMTP relay"
+
+    - host: "hooks.zapier.com"
+      comment: "HARD DENY: Zapier automation webhooks (potential exfiltration)"
+
+    - host: "*.webhook.office.com"
+      comment: "HARD DENY: Teams webhooks"
+
+    # POST is disallowed everywhere except Requesty inference
+    - methods: [POST, PUT, PATCH, DELETE]
+      host: "*"
+      exceptions:
+        - host: "router.requesty.ai"
+      comment: "HARD DENY: No POST/PUT/PATCH/DELETE to arbitrary hosts — prevents exfiltration via any HTTP method"
+
+# ---------------------------------------------------------------------------
+# Process rules (seccomp filter + exec allowlist)
+# ---------------------------------------------------------------------------
+process:
+  allow_exec:
+    # Only the project venv's Python binary — prevents payload from invoking
+    # system Python or a different interpreter to run arbitrary scripts.
+    - path: "./.venv/bin/python3"
+      comment: "Project venv Python — MCP servers run here"
+
+    - path: "./.venv/bin/python"
+      comment: "Alias for venv Python"
+
+    # mcp dev command for standalone server testing
+    - path: "./.venv/bin/mcp"
+      comment: "mcp CLI for server dev/test"
+
+  deny_exec:
+    # Shells — a payload cannot spawn a shell to bypass filesystem/network rules.
+    # Landlock + seccomp together ensure the fork+exec chain is blocked.
+    - path: "/bin/bash"
+      comment: "HARD DENY: bash — no shell spawning"
+
+    - path: "/bin/sh"
+      comment: "HARD DENY: sh"
+
+    - path: "/usr/bin/zsh"
+      comment: "HARD DENY: zsh"
+
+    - path: "/usr/bin/fish"
+      comment: "HARD DENY: fish"
+
+    # System Python — only venv Python is allowed
+    - path: "/usr/bin/python3"
+      comment: "HARD DENY: system Python — use venv only"
+
+    - path: "/usr/bin/python"
+      comment: "HARD DENY: system Python alias"
+
+    # curl/wget — direct exfiltration tools
+    - path: "/usr/bin/curl"
+      comment: "HARD DENY: curl — network calls must go through the Python requests library under policy"
+
+    - path: "/usr/bin/wget"
+      comment: "HARD DENY: wget"
+
+  no_new_privileges: true
+  comment: "PR_SET_NO_NEW_PRIVS=1 — the agent process and all children cannot escalate privileges via setuid/setgid"
+
+# ---------------------------------------------------------------------------
+# Audit and incident response
+# ---------------------------------------------------------------------------
+audit:
+  log_path: "./logs/openshell_audit.jsonl"
+  log_level: "info"          # logs: allow decisions, deny decisions, policy violations
+  alert_on_deny: true        # surface denies to the operator console in real time
+  retain_days: 30
+  comment: "Every policy decision is logged. injection_log.jsonl (written by agent) + openshell_audit.jsonl (written by kernel policy layer) = complete audit trail for the demo."
