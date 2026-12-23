@@ -19,7 +19,7 @@ Twice this month my batch pitched businesses that had websites. Not broken sites
 
 That's the problem PitchGuard exists to solve. Not "automate my outreach." The automation is easy. The hard part is making sure the automation can't embarrass me, and can't quietly spam the town while I'm doing something else.
 
-So I rebuilt the workflow as an OpenClaw agent, fenced by OpenShell, with one rule the agent cannot work around: it never sends.
+So I rebuilt the workflow as an OpenClaw-style agent with one rule it cannot work around: it never sends. An OpenShell policy is written for it; the sandbox run itself is still pending, and I say so plainly below.
 
 ## What's actually built
 
@@ -69,9 +69,9 @@ Not in the room:
 - Any shell outside the sandbox.
 - Any outbound network path other than the scrape targets.
 
-## The OpenShell fence, for the security track
+## The OpenShell policy, honestly
 
-This is the part the North Pole Security track should see clearly, because it's where the design earns its name.
+This is where the design earns its name — and where I need to be straight about what's proven and what isn't.
 
 The injection attempt I logged on 20 December got caught at the Python layer. The scanner matched the pattern, flagged the business, and the drafting step never ran on that input. That's the application-layer defence, and it worked.
 
@@ -79,7 +79,7 @@ But the application layer is not the whole fence. The OpenShell policy adds a se
 
 Two layers. The Python scanner is the one that caught it. The OpenShell deny would have blocked the send anyway. Either layer failing is caught by the other.
 
-Honest status on this: the policy is written and tested in dry-run. The full sandbox run, with WSL2 Landlock enforcing the egress rules end to end, is still pending confirmation. The design is sound and the policy file is in the repo. The last-mile validation lands this week.
+Honest status on this: the policy file is written and in the repo, but OpenShell is not installed on my machine yet, so the sandbox has not enforced anything end to end. What is proven, with 8/8 automated tests passing, is the Python layer: sent-log dedup, website verification, injection blocking, and a human approval gate with no send path. That's why this entry is Workshop Wonders, not a security-track claim I can't back up yet.
 
 ## The two interesting engineering decisions
 
