@@ -116,7 +116,7 @@ DeathAI Australia is working its way off frontier-model dependence over the next
 
 ---
 
-*Repo: https://github.com/deathdopest-sketch/pitchguard. Demo video: <VIDEO LINK>. Track: Workshop Wonders. #openclawchallenge*
+*Repo: https://github.com/deathdopest-sketch/pitchguard. Demo video: https://youtu.be/jVvkiDoQyp0. Track: Workshop Wonders. #openclawchallenge*
 
 ---
 
