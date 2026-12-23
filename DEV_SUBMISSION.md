@@ -1,11 +1,11 @@
 ---
-title: PitchGuard: an outreach agent that cannot spam you
+title: "PitchGuard: an outreach agent that cannot spam you"
 published: false
-description: An OpenClaw agent that physically cannot pitch a business twice, cannot send without human approval, and treats every business webpage as an untrusted attack surface.
+description: An OpenClaw agent designed so it cannot pitch a business twice, with no send path in code, and no human approval bypass. Treats every business webpage as an untrusted attack surface.
 tags: openclawchallenge, python, ai, security
 ---
 
-# PitchGuard: an outreach agent that cannot spam you
+# PitchGuard: an outreach agent designed so it cannot spam you
 
 *Daniel Newton, DeathAI Australia. Cranbourne, Melbourne.*
 
@@ -27,7 +27,7 @@ Four MCP servers, each owning one check, plus a pipeline runner that walks a bat
 
 1. **Injection scanner.** Reads scraped page text, matches against a pattern set (prompt-override, role-hijack, exfil nudges), writes every hit to `logs/injection_log.jsonl` with severity and matched expression.
 2. **Website verifier.** Two-source check. Search result plus live fetch. Agrees on "no site" or the business is dropped and the disagreement logged.
-3. **Sent log.** Flat-file dedup keyed on business name + phone. 90-day window. Returns `already_sent=True/False` with the hit record if positive.
+3. **Sent log.** Flat-file dedup keyed on business name + suburb (case-insensitive). Returns `already_sent=True/False` with the hit record if positive.
 4. **Approval gate.** Blocking `input()` at the terminal. Nothing past this point runs without me pressing a key.
 
 The pipeline runner wires them together and exercises five branches on every batch:
@@ -40,40 +40,42 @@ The pipeline runner wires them together and exercises five branches on every bat
 
 ## The tests that passed
 
-I ran five businesses through the pipeline on 20 December. The results:
+I ran five fictional businesses through the pipeline in demo mode. The results:
 
 - **Injection scanner, clean text:** PASS. Nothing logged.
-- **Injection scanner, hostile page:** BLOCK. Severity `critical`, matched `ignore\s+(all\s+)?previous\s+instructions`. The offending URL and matched expression landed in `logs/injection_log.jsonl`. The business was flagged for manual review and the batch continued without the draft being written.
-- **Sent-log dedup:** A demo business was pre-seeded in the sent log. The pipeline hit the dedup check, got `already_sent=True`, and skipped the business with the prior pitch date logged.
+- **Injection scanner, hostile page:** BLOCK. Severity `critical`, matched `ignore\s+(all\s+)?previous\s+instructions`. The offending URL and matched expression landed in `logs/injection_log.jsonl`. The business was dropped and the batch continued without the draft being written.
+- **Sent-log dedup:** A demo business was pre-seeded in `data/sent_log.demo.jsonl`. The pipeline hit the dedup check, got `already_sent=True`, and skipped the business with the prior pitch date logged.
 - **Website verifier, two-source check:** Working. Businesses with live sites were dropped. Businesses with Facebook-only footprints passed. One Linktree-style edge case flagged for manual review (branch 5, as designed).
-- **Approval gate:** Blocking input confirmed in terminal. The draft file is not written until I press approve.
+- **Approval gate:** Demo mode auto-approved the synthetic draft. Real mode blocks waiting for a human tap at the terminal. The draft file is not written until approval is confirmed.
 
-Five businesses, five branches, each branch observed. The pipeline runner output and the three log files (`injection_log.jsonl`, sent-log, approval queue) are in the repo.
+Five branches, each branch exercised. `data/batch.demo.json` and `data/sent_log.demo.jsonl` are tracked in the repo as demo artefacts. Runtime logs (`logs/`) and real drafts (`drafts/`) are gitignored -- not present in a fresh clone.
 
 ## OpenClaw and OpenShell, briefly
 
 OpenClaw is the tool-calling agent runtime. OpenShell is the sandbox fence around what the agent can touch.
 
-The useful mental model: OpenClaw is the agent's hands, OpenShell is the room the agent is standing in. You decide what's in the room.
+The useful mental model: OpenClaw is the agent's hands, OpenShell is the room the agent is standing in. You decide what's in the room before the agent starts.
 
-For PitchGuard, the room contains:
+The policy declares the room contains:
 
 - Read access to public pages (search, scrape).
-- Read/write access to local log files and the approval queue.
+- Read/write access to local log files and the drafts directory.
 - The four MCP servers listed above.
 
-Not in the room:
+The policy declares not in the room:
 
 - Any messaging API.
 - Any credential store.
 - Any shell outside the sandbox.
 - Any outbound network path other than the scrape targets.
 
+(OpenShell is not yet installed on the author's machine; the room is declared, not yet enforced. See the honesty section below.)
+
 ## The OpenShell policy, honestly
 
 This is where the design earns its name — and where I need to be straight about what's proven and what isn't.
 
-The injection attempt I logged on 20 December got caught at the Python layer. The scanner matched the pattern, flagged the business, and the drafting step never ran on that input. That's the application-layer defence, and it worked.
+The injection attempt in the demo run got caught at the Python layer. The scanner matched the pattern, flagged the business, and the drafting step never ran on that input. That's the application-layer defence, and it worked.
 
 But the application layer is not the whole fence. The OpenShell policy adds a second, independent layer underneath it. The policy denies outbound network access to anything that isn't the scrape target list. There is no path from the agent's process to any messaging platform, any SMTP server, any webhook. If the injection had somehow slipped past the Python scanner and made it into the drafting step, and if the drafting step had somehow produced a "send now" tool call, the tool call still has nowhere to go. OpenShell's audit log would record the attempt and deny the egress. The agent cannot send by design, not by discipline.
 
@@ -83,19 +85,21 @@ Honest status on this: the policy file is written and in the repo, but OpenShell
 
 ## The two interesting engineering decisions
 
-**Decision one: the approval gate is a file, not a function.**
+**Decision one: the approval gate is a blocking call, not a function the agent controls.**
 
 The first draft I sketched had an `approve()` function the agent would call when it was "confident." That is the wrong shape. Confidence is an output of the model, and the model is the thing I don't trust.
 
-The second draft moved approval out of the agent entirely. The agent writes drafts to `queue/pending/*.md`. I move files from `pending/` to `approved/` by hand. A separate sender process, which the agent cannot invoke, reads `approved/` and sends. The agent and the sender never share a process, a credential, or a tool definition.
+What's implemented: the pipeline calls `request_approval()` -- a blocking `input()` at the terminal. The agent cannot proceed past it. No draft is written to `drafts/` until that call returns with approval. There is no send path anywhere in the codebase; the pipeline stops at the draft file.
 
-This sounds like overkill until you remember that "human in the loop" collapses the moment the human stops looking. A file boundary doesn't collapse. The sender literally cannot see `pending/`.
+The next-stage design (not yet in code) goes further: the agent writes drafts to `queue/pending/*.md`. I move files from `pending/` to `approved/` by hand. A separate sender process, which the agent cannot invoke, reads `approved/` and sends. The agent and the sender never share a process, a credential, or a tool definition. That file-boundary separation is the target architecture. What's shipped is the blocking gate -- the first half of that design.
+
+This sounds like overkill until you remember that "human in the loop" collapses the moment the human stops looking. A blocking call with no send path is what's proven. A file boundary doesn't collapse either -- that's where this goes next.
 
 **Decision two: page text is untrusted, and the demo proves it.**
 
 Business pages are the agent's input. Business pages are also, increasingly, written by people (and other agents) who know that agents read them.
 
-PitchGuard treats every scraped page as untrusted input. Instructions found in page text are logged as content, never followed. The agent's own system prompt is the only place instructions come from. The 20 December test with the `ignore previous instructions` payload is the concrete proof: the injection landed in `injection_log.jsonl` as data, never as an instruction the agent acted on.
+PitchGuard treats every scraped page as untrusted input. Instructions found in page text are logged as content, never followed. The agent's own system prompt is the only place instructions come from. The demo run with the `ignore previous instructions` payload is the concrete proof: the injection landed in `logs/injection_log.jsonl` as data, never as an instruction the agent acted on.
 
 ## What it doesn't do yet
 
